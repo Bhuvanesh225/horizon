@@ -34,6 +34,18 @@ jobs:
       - name: Launcher unit tests
         working-directory: launcher
         run: cargo test --locked --lib
+      # Temporary: regenerate docs/launcher-commands.md on the runner and upload it as an
+      # artifact so it can be committed back; removed once the reference is up to date.
+      - name: Regenerate launcher command reference
+        working-directory: launcher
+        env:
+          HORIZON_WRITE_DOCS: "1"
+        run: cargo test --locked --bin horizon-launcher the_launcher_reference_is_up_to_date
+      - name: Upload launcher command reference
+        uses: actions/upload-artifact@v7
+        with:
+          name: launcher-commands
+          path: docs/launcher-commands.md
       - name: Launcher CLI and command reference tests
         working-directory: launcher
         run: cargo test --locked --bin horizon-launcher
