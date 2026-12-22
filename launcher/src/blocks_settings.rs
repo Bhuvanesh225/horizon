@@ -219,6 +219,7 @@ impl Launcher {
             );
         }
         let (accounts, n) = self.account_rows(cx);
+        let (offline, n) = self.offline_rows(n, cx);
         let group = |label: &'static str, icon: &'static str| {
             section_title(label, icon, &t).mt(px(20.)).mb(px(12.))
         };
@@ -237,6 +238,7 @@ impl Launcher {
                     .flex_col()
                     .child(group("Account", "user").mt_0())
                     .child(accounts)
+                    .child(offline)
                     .child(
                         group("Updates", "reload").relative().child(
                             gpui::canvas(
@@ -313,6 +315,27 @@ impl Launcher {
                     .child(group("AI", "terminal"))
                     .child(self.no_ai_row(n + 6, cx))
                     .child(group("About", "info-box"))
+                    .child(index_row(
+                        n + 9,
+                        tr("Horizon: Offline Accounts"),
+                        Some(
+                            div()
+                                .child(tr(
+                                    "Horizon with offline accounts: singleplayer, LAN and \
+                                     offline-mode servers play with an offline name and need no \
+                                     Microsoft sign-in.",
+                                ))
+                                .into_any_element(),
+                        ),
+                        Some(
+                            button("about-repo", "GitHub", Kind::Secondary, &t)
+                                .on_click(|_, _, cx| {
+                                    cx.open_url("https://github.com/Bhuvanesh225/horizon")
+                                })
+                                .into_any_element(),
+                        ),
+                        &t,
+                    ))
                     .child(self.location_row(n + 9, cx))
                     .child(index_row(
                         n + 10,
@@ -864,16 +887,15 @@ impl Launcher {
             let plays = selected.as_ref() == Some(&a.uuid);
             let uuid = a.uuid.clone();
             let mut actions = div().flex().gap(px(4.));
-            // No "Play offline" button: clearing the selection means the first
-            // account (see `launch_for_game`), so it played online as that
-            // account — and the launcher does not offer offline play on its own
+            // No "Play offline" button: the offline names are offered below, and with offline
+            // mode off the selected Microsoft account must own the game
             // (docs/microsoft-account.md). The playing row needs no action here.
             if !plays {
-                let uuid = uuid.clone();
+                let who = account::Player::Microsoft(uuid.clone());
                 actions = actions.child(
                     button(format!("select-{i}"), "Play as", Kind::Secondary, &t).on_click(
                         cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.play_as(&uuid);
+                            this.play_as(who.clone());
                             cx.notify();
                         }),
                     ),

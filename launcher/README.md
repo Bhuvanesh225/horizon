@@ -1,4 +1,4 @@
-# Horizon launcher
+# Horizon: Offline Accounts launcher
 
 A small desktop app that installs Horizon builds, prepares them from your own copy of
 Minecraft, and starts the client or a dedicated server. Built with [GPUI Fast](https://github.com/longbridge/gpui-fast),
@@ -168,11 +168,14 @@ The opening, then Play ([clip](docs/opening.webm)):
   instance id inside it, so a rename doesn't lose it. `horizon-launcher instance shortcut
   [instance] [--remove]`; `HORIZON_LAUNCHER_DESKTOP` points it at another folder.
 - **Accounts and quick switch**: the top bar's account chip opens a menu of the signed-in
-  Microsoft accounts. Picking one plays as it from the next Play; that account must own the game
-  ([Microsoft accounts](#microsoft-accounts)). There are no offline names: the project decided
-  that Horizon plays only with a Microsoft account that owns Minecraft: Java Edition. The
-  Console's Share log takes the account names out of the log. `horizon-launcher account select
-  <name>`.
+  Microsoft accounts, the offline names the player keeps, and the name the game made up
+  (`horizon-player.txt`). Picking one plays as it from the next Play. **Offline mode is on by
+  default** (this repository is *Horizon: Offline Accounts*): offline names play singleplayer,
+  LAN and offline-mode servers without a Microsoft account that owns the game. Settings → Accounts
+  adds offline names (3 to 16 letters, digits or `_`; the game gets `--name`) and forgets them;
+  the switch beside "Offline mode" (or `horizon-launcher settings offline-mode off`) restores the
+  owner gate. Downloading Minecraft from Mojang still needs an account that owns it. The Console's
+  Share log takes the account names out of the log. `horizon-launcher account offline NAME`.
 - **Accent and Home background**: on top of Dark, Light or System, Settings > Launcher picks an
   accent (Horizon's violet, blue, teal, green, amber, red or pink, any hue, or any colour typed as
   hex in the dark look) and a picture of the player's own behind Home (PNG, JPEG or WebP, cropped
@@ -428,10 +431,14 @@ and don't set `%ERRORLEVEL%` / `$LASTEXITCODE`. Scripts that need the exit code 
     horizon-launcher game-args [<line>]             show or set the extra arguments the game starts with
     horizon-launcher update [--check]               Horizon and the launcher
     horizon-launcher logs [--lines N] [--crash|--launcher]     the game's log, its newest crash report or the launcher log
-    horizon-launcher account [list]                 the Microsoft accounts signed in (* = plays)
+    horizon-launcher account [list]                 the Microsoft accounts and offline names (* = plays)
     horizon-launcher account sign-in                sign in in your browser with a code
     horizon-launcher account sign-out <name>
-    horizon-launcher account select <name>          play as this account
+    horizon-launcher account select <name>          play as this Microsoft account or offline name
+    horizon-launcher account offline [NAME]         play offline as NAME (kept), or as the game's own name
+    horizon-launcher account forget-offline <name>  forget an offline name
+    horizon-launcher account skin <name> [FILE] [--cape FILE] [--model classic|slim] [--no-skin] [--no-cape]
+                                                    show or set an offline name's skin and cape
     horizon-launcher instance [list]                the instances and their game folders (* = Play starts it)
     horizon-launcher instance create <name> [--copy <instance>]   empty, or a copy of one's worlds, options and packs
     horizon-launcher instance create <name> --minecraft <1.21.4|latest|latest-snapshot>   a Minecraft: Java Edition instance
@@ -524,16 +531,28 @@ refuses. Every other command keeps working.
 
 The window, the command line and the MCP server all call the same core, `src/backend.rs`.
 
-## Microsoft accounts
+## Offline accounts and Microsoft accounts
 
-The launcher starts the game only while a Microsoft account that owns Minecraft: Java Edition is
-signed in, as other launchers do: without one, Play (Home, instances, `horizon-launcher play`, the
-MCP's `play`) says "Sign in with a Microsoft account that owns Minecraft: Java Edition to play"
-and starts nothing. Settings → Accounts signs in: the launcher shows a code, you enter it at
-microsoft.com/link, and the launcher checks that the account owns the game. It asks again at every
-Play, with the token renewal; with no network the last answer stands, and a "doesn't own" blocks
-at once. The account that plays must own the game itself, and it plays online-mode servers under
-your own name and skin, LAN and offline-mode servers too. The game binary started directly (`horizon-client`,
+**Offline mode is on by default in this repository** (*Horizon: Offline Accounts*): the launcher
+starts the game without a Microsoft account, as an offline name (the game's own name until one is
+added), so singleplayer, LAN and offline-mode servers work out of the box. Add offline names in
+Settings → Accounts (glass or blocky look), or with `horizon-launcher account offline NAME`; the
+top bar's account chip switches between Microsoft accounts, offline names and the game's own
+name. Offline names keep an optional skin and cape (`horizon-launcher account skin`). Offline
+mode never downloads Mojang's files: Minecraft still comes from the player's own install
+(`horizon-launcher prepare --download` and "Download and prepare" still require a signed-in
+account that owns the game). Turn offline mode off in Settings → Accounts (or
+`horizon-launcher settings offline-mode off`) to restore the owner gate described below.
+
+With offline mode off, the launcher starts the game only while a Microsoft account that owns
+Minecraft: Java Edition is signed in, as other launchers do: without one, Play (Home, instances,
+`horizon-launcher play`, the MCP's `play`) says "Sign in with a Microsoft account that owns
+Minecraft: Java Edition to play" and starts nothing. Settings → Accounts signs in: the launcher
+shows a code, you enter it at microsoft.com/link, and the launcher checks that the account owns
+the game. It asks again at every Play, with the token renewal; with no network the last answer
+stands, and a "doesn't own" blocks at once. The account that plays must own the game itself, and
+it plays online-mode servers under your own name and skin, LAN and offline-mode servers too.
+Offline names still play beside such an owner when offline mode is off. The game binary started directly (`horizon-client`,
 `horizon-ctl launch`), the harnesses and the servers don't go through this check. Tokens live in the system keychain (Keychain,
 Credential Manager, or the Secret Service on Linux), never in a log or the command line;
 `accounts.json` in the data folder keeps only names and UUIDs. On Linux without a keychain they go

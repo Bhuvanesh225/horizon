@@ -55,12 +55,20 @@ pub(crate) fn command(
         offline,
         env,
         recheck,
+        name,
+        offline_without_owner,
     }) = pass
     {
-        found.owner = Some(true);
+        // Whether an account passed the owner gate: offline mode's bypass did not.
+        found.owner = Some(!offline_without_owner);
         found.recheck = recheck;
         if let Some(file) = file {
             cmd.arg("--session-file").arg(file);
+        }
+        // An offline name plays as itself (`--name`); a Microsoft account's name comes with its
+        // session instead.
+        if let Some(name) = name {
+            cmd.arg("--name").arg(name);
         }
         cmd.envs(env);
         // Still play, offline, and say why.

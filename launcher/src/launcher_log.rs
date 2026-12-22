@@ -34,6 +34,9 @@ pub(crate) fn learn(accounts: &Accounts) {
                 .term(&account.name)
                 .term(&account.uuid);
         }
+        for name in &accounts.offline {
+            *scrubber = std::mem::take(&mut *scrubber).term(name);
+        }
     }
 }
 

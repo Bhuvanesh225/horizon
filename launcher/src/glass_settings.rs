@@ -57,6 +57,9 @@ const INDEX: [&[&str]; 10] = [
         "Sign out",
         "Play as",
         "Skin",
+        "Offline name",
+        "Offline names",
+        "Offline mode",
     ],
     &[
         "Install new versions automatically",
@@ -84,6 +87,7 @@ const INDEX: [&[&str]; 10] = [
         "Logs",
         "Applications menu",
         "Command line",
+        "Offline Accounts",
     ],
 ];
 
@@ -643,7 +647,9 @@ impl Launcher {
     fn glass_settings_sections(&mut self, b: Built, cx: &mut Context<Self>) -> Vec<Div> {
         let t = self.theme;
         let n = 0;
-        let account = section(2).child(self.glass_account(cx));
+        let account = section(2)
+            .child(self.glass_account(cx))
+            .child(self.offline_mode_row(0, cx));
         let updates = section(3)
             .child(self.update_tiles(b.horizon, b.horizon_action, b.launcher, b.launcher_action))
             .child(index_row(
@@ -712,6 +718,20 @@ impl Launcher {
                 .into_any_element()
         };
         let about = section(9)
+            .child(index_row(
+                0,
+                tr("Horizon: Offline Accounts"),
+                note(
+                    "Horizon with offline accounts: singleplayer, LAN and offline-mode servers \
+                     play with an offline name and need no Microsoft sign-in.",
+                ),
+                Some(
+                    button("about-repo", "GitHub", Kind::Secondary, &t)
+                        .on_click(|_, _, cx| cx.open_url("https://github.com/Bhuvanesh225/horizon"))
+                        .into_any_element(),
+                ),
+                &t,
+            ))
             .child(self.version_row(&t))
             .child(self.location_row(0, cx).mb(px(0.)))
             .child(index_row(

@@ -245,6 +245,11 @@ impl Launcher {
             location_real_target: horizon_launcher::data_location::linked_data_folder_target(),
             location_error: location_page::startup_error(),
             location_note: location_page::startup_note(),
+            offline_name: offline_name(),
+            offline_name_input: line_edit::LineEdit::new(String::new(), 32, 20),
+            offline_name_focused: false,
+            offline_name_focus: cx.focus_handle(),
+            offline_name_error: None,
             args_input: line_edit::LineEdit::new(settings.game_args.clone(), 1024, 38),
             args_focused: false,
             args_focus: cx.focus_handle(),
@@ -524,6 +529,7 @@ impl Launcher {
     pub(crate) fn go(&mut self, page: Page) {
         // The CLI or another window may have changed the accounts: read them again (a small
         // file, once a switch).
+        self.offline_name = offline_name();
         self.accounts = Accounts::load();
         // Each check reads the keychain (a prompt on macOS): page switches check every account
         // at most once a minute, and an account added meanwhile at once.

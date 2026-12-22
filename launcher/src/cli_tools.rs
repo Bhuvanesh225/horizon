@@ -37,6 +37,7 @@ pub const DESTRUCTIVE: &[&str] = &[
     "mods remove",
     "servers forget",
     "account sign-out",
+    "account forget-offline",
     "data delete",
     "worlds delete",
     "multiplayer remove",

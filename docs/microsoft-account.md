@@ -1,10 +1,38 @@
 # Microsoft account sign-in and online-mode play
 
 Horizon signs players in with their Microsoft account in the launcher and joins online-mode
-(authenticated) servers like vanilla 26.3 does. The launcher plays only with an account that owns
+(authenticated) servers like vanilla 26.4.1 does. The launcher plays only with an account that owns
 Minecraft: Java Edition ([the owner gate](#the-owner-gate)), as that account, on LAN and
-offline-mode servers too. There are no offline names. This note is the design, the status of each
-part and what Ludovic has to register.
+offline-mode servers too. This note is the design, the status of each part and what Ludovic has to
+register.
+
+## This repository: offline accounts
+
+This standalone fork (*Horizon: Offline Accounts*) turns the owner gate off by default and brings
+back offline names. `backend::Settings::offline_mode` is unset = on, honoured by the window,
+`horizon-launcher play` and the MCP `play`:
+
+- **Offline accounts**: Settings → Accounts adds offline names (3 to 16 letters, digits or `_`),
+  switches between them, forgets them, and shows the game's own made-up name. The CLI has
+  `account offline [NAME]`, `account select NAME`, `account forget-offline NAME` and
+  `account skin NAME [FILE]` (optional skin and cape PNGs passed to the game as
+  `HORIZON_OFFLINE_SKIN*`). Offline names have no Microsoft account, no token and no owner gate;
+  their names, selection and looks live in `accounts.json` and `skins/` under the launcher's data
+  folder.
+- **Play offline**: with no Microsoft account selected, or when offline mode is on and the
+  selected account doesn't own the game, `account::launch_for_game` returns an offline pass: the
+  game starts with no session, `--name` for the offline name, and no request to Microsoft's
+  services. A signed-in account that owns the game still gets its session and plays online-mode
+  servers under its own name and skin. Offline names play singleplayer, LAN and offline-mode
+  servers.
+- **Offline mode off**: Settings → Accounts → Offline mode (or
+  `horizon-launcher settings offline-mode off`) restores the owner gate described below. Offline
+  names then play only beside an account that owns the game, as before the 2026-11-09 decision.
+- **Downloads still need an owner**: `backend::download_for_owner` and `account::launch_fresh`
+  still ask the strict owner gate, so Mojang's game files are only downloaded for an account the
+  services said owns the game. Offline accounts prepare the game from the player's own Minecraft
+  install.
+- **Branding**: the window title and Settings → About say *Horizon: Offline Accounts*.
 
 ## What Ludovic registers (needs his accounts)
 
@@ -80,11 +108,13 @@ Decided 2026-10-27 (Ludovic, after a modder's suggestion): like other launchers,
 launcher starts the game only while an account in it owns Java Edition. Offline play stays
 possible; the launcher just doesn't offer it on its own.
 
-- **Play needs an owner.** Every Play (Home, instances and packs, `horizon-launcher play`,
-  `modpack play`, the MCP's `play`) asks `account::launch` first. It asks the Minecraft services
-  again for each account, the selected one first, until one owns the game: the token renewal
-  (below) if due, then entitlements and profile. Without an owner the game doesn't start and Play
-  says "Sign in with a Microsoft account that owns Minecraft: Java Edition to play", with Sign in.
+- **Play needs an owner (with offline mode off).** Every Play (Home, instances and packs,
+  `horizon-launcher play`, `modpack play`, the MCP's `play`) asks `account::launch` first. It asks
+  the Minecraft services again for each account, the selected one first, until one owns the game:
+  the token renewal (below) if due, then entitlements and profile. Without an owner the game
+  doesn't start and Play says "Sign in with a Microsoft account that owns Minecraft: Java Edition
+  to play", with Sign in. With offline mode on (the default in this repository), Play starts
+  offline instead and the owner screen stays hidden.
 - **The window says it once.** A player without an owner (one who played offline until now) sees
   the gate's screen once when the launcher opens: why Horizon needs the account ("like other
   launchers"), and Sign in, which shows
@@ -96,17 +126,17 @@ possible; the launcher just doesn't offer it on its own.
   `secret-tool` or Keychain Access. With no network (or a sign-in that can't be renewed) the
   last answer stands: being offline never blocks a player who passed before, and the game starts
   without a session, offline. An answer of "doesn't own" (or no profile) blocks at once.
-- **The account that plays owns the game.** The game plays as the selected account (else the
-  first), which must own the game itself: another account's ownership doesn't let it play
-  (`account::launch_for_game`). The project decided on 2026-11-09 that Horizon plays only with a
-  Microsoft account that owns Minecraft: Java Edition: the offline names, their skins and capes,
-  and 0.2.58's hidden developer option are gone. Files from older launchers still load; the next
-  save drops them (`offline`, `offline_selected`, `looks` and `skins/` in accounts.json's folder,
-  `dev_offline` in settings.json).
+- **The account that plays owns the game (with offline mode off).** The game plays as the
+  selected Microsoft account, which must own the game itself: another account's ownership doesn't
+  let it play (`account::launch_for_game`). Offline names play beside an owning account, as
+  before the 2026-11-09 decision that removed them upstream. This fork keeps offline names and
+  offline mode on by default; files from upstream launchers that dropped `offline`,
+  `offline_selected` and `looks` load as they are, and files that still hold them keep them.
 - **Who isn't affected:** the game binary itself (`horizon-client`, `horizon-ctl launch`, the
-  harnesses, CI), the dedicated server and `horizon-server`, the website. There is no bypass flag:
-  the launcher's tests use accounts in a memory store (`MemoryStore`, and `HORIZON_NO_KEYCHAIN`
-  for the CLI and MCP tests, which then have no owner).
+  harnesses, CI), the dedicated server and `horizon-server`, the website. Offline mode is not a
+  bypass for downloads: Mojang's files still need an owner. The launcher's tests use accounts in
+  a memory store (`MemoryStore`, and `HORIZON_NO_KEYCHAIN` for the CLI and MCP tests, which then
+  have no owner).
 
 ## Downloading the game for an owner
 

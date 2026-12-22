@@ -997,8 +997,8 @@ impl Launcher {
         let face = self.accounts.selected().map(|a| a.uuid.clone());
         let open = self.account_menu;
         // Signed out, the chip is only the face: the Sign in with Microsoft button beside it
-        // says it once, and the page tabs keep their room.
-        let signed_in = face.is_some() && !tight;
+        // says it once, and the page tabs keep their room. An offline name shows its name too.
+        let signed_in = !name.is_empty() && !tight;
         let chip =
             div()
                 .id("account")
@@ -1219,7 +1219,7 @@ impl Launcher {
         }
         let t = self.theme;
         let soft = self.look.accent_soft;
-        let now = self.accounts.selected().map(|a| a.uuid.clone());
+        let now = self.accounts.player();
         let mut menu = ui::drop_in("account-menu", ui::popover(250.))
             .id("account-menu")
             .occlude()
@@ -1229,8 +1229,9 @@ impl Launcher {
                 cx.notify();
             }));
         for (i, row) in self.players().into_iter().enumerate() {
-            let chosen = Some(&row.uuid) == now.as_ref();
-            let who = row.uuid;
+            let chosen = row.player == now;
+            let who = row.player.clone();
+            let head = (!row.uuid.is_empty()).then_some(row.uuid.clone());
             let id = SharedString::from(format!("account-pick-{i}"));
             menu = menu.child(keyboard(
                 track_hover(
@@ -1252,7 +1253,7 @@ impl Launcher {
                                 .rounded(px(8.))
                                 .overflow_hidden()
                                 .child(self.profile_heads.draw(
-                                    Some(who.as_str()),
+                                    head.as_deref(),
                                     30.,
                                     self.scale,
                                     &t,
@@ -1281,7 +1282,7 @@ impl Launcher {
                             d.child(ui::icon("tick-02", 16., ui::color(soft)).relative())
                         })
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.play_as(&who);
+                            this.play_as(who.clone());
                             cx.notify();
                         })),
                     id,

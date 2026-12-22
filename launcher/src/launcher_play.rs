@@ -855,6 +855,7 @@ impl Launcher {
         let mods_tx = self.mods.tx.clone();
         let auto_enabled = self.settings.auto_updates_mods();
         let pack = self.starting_pack.clone();
+        let offline_mode = self.settings.offline_mode();
         std::thread::spawn(move || {
             // One step at a time, on stderr and in the window, each timed. `steps` also holds
             // main's stderr timers (#23001), so a step ends here with its done line as its
@@ -923,7 +924,8 @@ impl Launcher {
                 steps.end_with("offline");
                 Ok(None)
             } else {
-                let result = account::session_for_game(&backend::game_home()).map(Some);
+                let result =
+                    account::session_for_game(&backend::game_home(), offline_mode).map(Some);
                 match &result {
                     Ok(_) => steps.end(),
                     Err(refused) => steps.fail(if refused.keyring.is_some() {

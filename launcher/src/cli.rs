@@ -120,10 +120,10 @@ enum ServersCmd {
 }
 #[derive(Subcommand)]
 enum AccountCmd {
-    /// The signed-in accounts and which one plays
+    /// The Microsoft accounts and offline names, and which one plays
     List,
-    /// Sign in with a Microsoft account in your browser (device code). Play needs one that owns
-    /// Minecraft: Java Edition
+    /// Sign in with a Microsoft account in your browser (device code). With offline mode off,
+    /// play needs one that owns Minecraft: Java Edition
     SignIn {
         /// Sign this account (name or UUID) in again: another Microsoft account is refused and
         /// who plays stays the same
@@ -140,8 +140,33 @@ enum AccountCmd {
         /// Its name or UUID
         who: String,
     },
-    /// Play as this account
+    /// Play as this account, or as one of your offline names
     Select { who: String },
+    /// Play offline (singleplayer, LAN, offline-mode servers) without a Microsoft account that
+    /// owns the game: as NAME (kept to switch back to; 3 to 16 letters, digits or _), or as the
+    /// name the game made up. Offline mode is on by default (`settings offline-mode on|off`)
+    Offline { name: Option<String> },
+    /// Forget one of your offline names; its skin and cape go with it
+    ForgetOffline { name: String },
+    /// Show or set an offline name's skin and cape: a 64x64 (or 64x32) skin PNG, a 64x32 cape
+    /// PNG, the model. Kept by the launcher and given to the game when that name plays
+    Skin {
+        name: String,
+        /// The skin's PNG
+        file: Option<PathBuf>,
+        /// classic or slim arms
+        #[arg(long)]
+        model: Option<String>,
+        /// The cape's PNG
+        #[arg(long)]
+        cape: Option<PathBuf>,
+        /// Back to the default skin
+        #[arg(long)]
+        no_skin: bool,
+        /// Take the cape off
+        #[arg(long)]
+        no_cape: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -743,7 +768,8 @@ enum Cmd {
         #[arg(long)]
         version: Option<String>,
     },
-    /// Start the client (needs a signed-in Microsoft account that owns Minecraft: Java Edition)
+    /// Start the client (with offline mode off, needs a signed-in Microsoft account that owns
+    /// Minecraft: Java Edition; with offline mode on, plays offline as the selected offline name)
     Play {
         /// Allow missing original Java asset/data jars to be downloaded from Modrinth
         #[arg(long)]
@@ -770,8 +796,9 @@ enum Cmd {
         /// --server-thread
         #[arg(long = "arg", value_name = "ARG", allow_hyphen_values = true)]
         arg: Vec<String>,
-        /// Play this launch as this signed-in account (its name or UUID), without changing
-        /// the one `account select` picked: several games can play as several accounts at once
+        /// Play this launch as this Microsoft account (name or UUID) or offline name, without
+        /// changing the one `account select` picked: several games can play as several accounts
+        /// at once
         #[arg(long, value_name = "WHO")]
         account: Option<String>,
     },
@@ -878,7 +905,8 @@ enum Cmd {
     Notes { tag: Option<String> },
     /// Show the website, roadmap and documentation links
     Links,
-    /// Microsoft accounts: list them (the default), sign in, sign out, or pick the one that plays
+    /// Accounts: list the Microsoft accounts and offline names (the default), sign in, sign out,
+    /// or pick the one that plays
     Account {
         #[command(subcommand)]
         action: Option<AccountCmd>,
@@ -895,7 +923,9 @@ enum Cmd {
     /// violet|blue|teal|green|amber|red|pink|#rrggbb|DEGREES (a named accent, any colour, or any
     /// hue), background PATH (a picture behind Home; "default"
     /// shows Horizon's landscape), cache-limit-gib N (managed cache limit
-    /// in GiB: 10, 25 (default), 50, 100; 0 disables automatic cleanup)
+    /// in GiB: 10, 25 (default), 50, 100; 0 disables automatic cleanup), offline-mode on|off
+    /// (play singleplayer, LAN and offline-mode servers without a Microsoft account that owns
+    /// the game; on by default)
     Settings {
         #[arg(value_parser = SETTING_KEYS)]
         key: Option<String>,
@@ -1064,7 +1094,7 @@ pub fn command() -> clap::Command {
 pub const AI_COMMANDS: [&str; 2] = ["mcp", "agent-config"];
 
 /// The keys `settings` sets.
-const SETTING_KEYS: [&str; 14] = [
+const SETTING_KEYS: [&str; 15] = [
     "selected-version",
     "minecraft-dir",
     "server-dir",
@@ -1079,6 +1109,7 @@ const SETTING_KEYS: [&str; 14] = [
     "accent",
     "background",
     "cache-limit-gib",
+    "offline-mode",
 ];
 
 fn on_off(value: &str) -> Result<bool, String> {
@@ -1190,6 +1221,7 @@ fn set_setting(s: &mut backend::Settings, key: &str, value: &str) -> Result<(), 
                 s.custom_cert_path = Some(value.to_string());
             }
         }
+        "offline-mode" => s.offline_mode = Some(on_off(value)?),
         _ => return Err(format!("No setting {key}.")),
     }
     Ok(())
@@ -1678,22 +1710,14 @@ fn execute(command: Cmd, as_json: bool) -> Result<i32, String> {
                 after_exit(&instance, &vars);
                 return played;
             }
-            // Who plays this launch only.
+            // Who plays this launch only: a Microsoft account, or one of the offline names.
             let who = match account {
-                Some(who) => Some(
-                    Accounts::load()
-                        .find(&who)
-                        .ok_or_else(|| {
-                            format!("No signed-in account {who}. See `horizon-launcher account`.")
-                        })?
-                        .uuid
-                        .clone(),
-                ),
+                Some(who) => Some(find_player(&Accounts::load(), &who)?.0),
                 None => None,
             };
             let (mut cmd, recheck) = backend::client_as_with_recheck(
                 &instance.resolve_version(version.as_deref())?,
-                who.as_deref(),
+                who.as_ref(),
             )?;
             instances::apply(&mut cmd, &instance)?;
             if let Some(code) = join {
@@ -2161,14 +2185,27 @@ fn account_command(action: AccountCmd, as_json: bool) -> Result<(), String> {
                         "selected": accounts.selected.as_ref() == Some(&a.uuid),
                         "authentication": account::session::status(account::store(), &a.uuid),
                     })).collect::<Vec<_>>(),
+                    "offline": accounts.offline.iter().map(|n| serde_json::json!({
+                        "name": n,
+                        "selected": accounts.player() == account::Player::Offline(n.clone()),
+                    })).collect::<Vec<_>>(),
+                    "playing_offline": matches!(accounts.player(), account::Player::GameName),
                     "sign_in_configured": account::client_id().is_some(),
                     "owner": accounts.has_owner(account::store()),
+                    "offline_mode": backend::Settings::load().offline_mode(),
                 }));
-            } else if accounts.accounts.is_empty() {
-                println!(
-                    "No Microsoft account signed in. Play needs one that owns Minecraft: Java \
-                     Edition: horizon-launcher account sign-in"
-                );
+            } else if accounts.accounts.is_empty() && accounts.offline.is_empty() {
+                if backend::Settings::load().offline_mode() {
+                    println!(
+                        "No Microsoft account signed in. Offline accounts play singleplayer, LAN \
+                         and offline-mode servers: horizon-launcher account offline NAME"
+                    );
+                } else {
+                    println!(
+                        "No Microsoft account signed in. Play needs one that owns Minecraft: Java \
+                         Edition: horizon-launcher account sign-in"
+                    );
+                }
             } else {
                 for a in &accounts.accounts {
                     let mark = if accounts.selected.as_ref() == Some(&a.uuid) {
@@ -2184,7 +2221,18 @@ fn account_command(action: AccountCmd, as_json: bool) -> Result<(), String> {
                     };
                     println!("{mark} {}  {}  {}{why}", a.name, a.uuid, status.label());
                 }
-                if !accounts.has_owner(account::store()) {
+                for n in &accounts.offline {
+                    let on = accounts.player() == account::Player::Offline(n.clone());
+                    println!("{} {n}  offline", if on { "*" } else { " " });
+                }
+                if accounts.player() == account::Player::GameName {
+                    println!(
+                        "Playing offline as the game's own name (`account select NAME` to switch)."
+                    );
+                }
+                if !accounts.has_owner(account::store())
+                    && !backend::Settings::load().offline_mode()
+                {
                     println!(
                         "{} {}",
                         account::NoOwner::default(),
@@ -2276,13 +2324,114 @@ fn account_command(action: AccountCmd, as_json: bool) -> Result<(), String> {
             println!("Signed out {}.", a.name);
         }
         AccountCmd::Select { who } => {
-            let a = find(&accounts, &who)?;
-            accounts.play_as(&a.uuid)?;
+            let (player, name) = find_player(&accounts, &who)?;
+            accounts.play_as_with(
+                account::store(),
+                player,
+                backend::Settings::load().offline_mode(),
+            )?;
             accounts.save()?;
-            println!("The game plays as {}.", a.name);
+            println!("The game plays as {name}.");
+        }
+        AccountCmd::Offline { name } => {
+            let player = match name {
+                Some(n) => account::Player::Offline(n),
+                None => account::Player::GameName,
+            };
+            accounts.play_as_with(
+                account::store(),
+                player,
+                backend::Settings::load().offline_mode(),
+            )?;
+            accounts.save()?;
+            match accounts.name_arg() {
+                Some(n) => println!("The game plays offline as {n}."),
+                None => println!("The game plays offline, as the name it made up."),
+            }
+        }
+        AccountCmd::Skin {
+            name,
+            file,
+            model,
+            cape,
+            no_skin,
+            no_cape,
+        } => {
+            use horizon_launcher::skins::{self, Model};
+            let name = accounts
+                .offline
+                .iter()
+                .find(|n| n.eq_ignore_ascii_case(&name))
+                .cloned()
+                .ok_or_else(|| {
+                    format!("No offline name {name}: add it with `account offline {name}`.")
+                })?;
+            let model = match model.as_deref() {
+                None => None,
+                Some("classic") => Some(Model::Classic),
+                Some("slim") => Some(Model::Slim),
+                Some(m) => return Err(format!("{m}: say classic or slim")),
+            };
+            let mut look = accounts.look(&name);
+            if let Some(file) = &file {
+                skins::keep(&skins::dir(), &name, file, false)?;
+                look.skin = true;
+            }
+            if let Some(file) = &cape {
+                skins::keep(&skins::dir(), &name, file, true)?;
+                look.cape = true;
+            }
+            if let Some(m) = model {
+                look.model = m;
+            }
+            look.skin &= !no_skin;
+            look.cape &= !no_cape;
+            accounts
+                .looks
+                .insert(name.to_ascii_lowercase(), look.clone());
+            accounts.save()?;
+            if as_json {
+                json(serde_json::json!({
+                    "name": name, "skin": look.skin, "cape": look.cape, "model": look.model.name(),
+                }));
+            } else {
+                let say = |on: bool, what: &str| if on { what.to_string() } else { "none".into() };
+                println!(
+                    "{name}: skin {} ({} arms), cape {}",
+                    say(look.skin, "kept"),
+                    look.model.name(),
+                    say(look.cape, "kept")
+                );
+            }
+        }
+        AccountCmd::ForgetOffline { name } => {
+            accounts.remove_offline(&name, &horizon_launcher::skins::dir())?;
+            accounts.save()?;
+            println!("Forgot the offline name {name}.");
         }
     }
     Ok(())
+}
+
+/// The player `who` names: a signed-in Microsoft account (name or UUID) or one of the offline
+/// names, with the label to print.
+fn find_player(accounts: &Accounts, who: &str) -> Result<(account::Player, String), String> {
+    if let Some(a) = accounts.find(who) {
+        return Ok((account::Player::Microsoft(a.uuid.clone()), a.name.clone()));
+    }
+    if let Some(n) = accounts
+        .offline
+        .iter()
+        .find(|n| n.eq_ignore_ascii_case(who))
+    {
+        return Ok((
+            account::Player::Offline(n.clone()),
+            format!("{n} (offline)"),
+        ));
+    }
+    Err(format!(
+        "No signed-in account or offline name {who}. See `horizon-launcher account`."
+    ))
 }
 /// What a bug report says first when a newer launcher is out (#18631).
 fn old_launcher_note() -> Option<String> {

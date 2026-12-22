@@ -199,6 +199,7 @@ impl Launcher {
                         self.owner = Some(owner);
                         self.owner_screen_open |= !owner;
                         self.accounts = Accounts::load();
+                        self.offline_name = super::offline_name();
                     }
                     self.client_error = notice;
                     self.client_vars = vars;
@@ -682,6 +683,8 @@ impl Launcher {
                                 self.mods_auto_update();
                             }
                             self.come_back(cx);
+                            // The game may have made up its offline name (`horizon-player.txt`).
+                            self.offline_name = super::offline_name();
                             // The game saved: last played, sizes and pictures changed.
                             self.worlds.stale();
                             self.multiplayer.stale();

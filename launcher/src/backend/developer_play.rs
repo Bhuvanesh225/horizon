@@ -1,8 +1,9 @@
 //! Account and unsigned-developer policy for CLI Play.
 use super::*;
 
-/// [`client`], playing as `who` for this launch only (`play --account`).
-pub fn client_as(tag: &str, who: Option<&str>) -> Result<Command, String> {
+/// [`client`], playing as `who` for this launch only (`play --account`): a Microsoft account or
+/// an offline name.
+pub fn client_as(tag: &str, who: Option<&account::Player>) -> Result<Command, String> {
     Ok(client_as_with_recheck(tag, who)?.0)
 }
 
@@ -11,13 +12,14 @@ pub fn client_as(tag: &str, who: Option<&str>) -> Result<Command, String> {
 /// spawned, so a start that never happens asks nothing.
 pub fn client_as_with_recheck(
     tag: &str,
-    who: Option<&str>,
+    who: Option<&account::Player>,
 ) -> Result<(Command, Option<String>), String> {
     if let Some(error) = game_architecture_launch_error(tag) {
         return Err(error);
     }
     let sign_in_step = PlayStepTimer::start("reading the sign-in");
     let hint = |refused: String| format!("{refused} {}", crate::i18n::tr(SIGN_IN_HINT));
+    let offline_mode = Settings::load().offline_mode();
     let session = if crate::developer_offline::enabled(tag) && who.is_none() {
         match crate::developer_offline::require_capability(tag) {
             Ok(()) => {
@@ -31,7 +33,7 @@ pub fn client_as_with_recheck(
         }
     } else {
         let session = match who {
-            None => account::session_for_game(&game_home()).map_err(|refused| {
+            None => account::session_for_game(&game_home(), offline_mode).map_err(|refused| {
                 let category = if refused.keyring.is_some() {
                     PlayStepFailure::Keyring
                 } else {
@@ -44,7 +46,7 @@ pub fn client_as_with_recheck(
                 };
                 (category, msg)
             }),
-            Some(who) => account::session_for_game_as(&game_home(), who)
+            Some(who) => account::session_for_game_as(&game_home(), who, offline_mode)
                 .map_err(|refused| (PlayStepFailure::Account, hint(refused))),
         };
         match session {
@@ -77,6 +79,9 @@ pub fn client_as_with_recheck(
         recheck = session.recheck;
         if let Some(file) = session.file {
             cmd.arg("--session-file").arg(file);
+        }
+        if let Some(name) = session.name {
+            cmd.arg("--name").arg(name);
         }
         cmd.envs(session.env);
         if let Some(e) = session.offline {

@@ -594,6 +594,15 @@ struct Launcher {
     client_run: Option<(String, Instant)>,
     /// The running game's instance variables, for its post-exit command.
     client_vars: horizon_launcher::launch::Vars,
+    /// The name the game made up for an offline player (`horizon-player.txt`), for the offline
+    /// account list and the top bar.
+    offline_name: Option<String>,
+    /// Settings > Account's new offline name field: the line, whether it has focus, its focus
+    /// handle, and why the last Add was refused (`switch_page.rs`).
+    offline_name_input: line_edit::LineEdit,
+    offline_name_focused: bool,
+    offline_name_focus: FocusHandle,
+    offline_name_error: Option<String>,
     /// Settings' Game arguments field: the line, whether it has focus, and its focus handle.
     args_input: line_edit::LineEdit,
     args_focused: bool,
@@ -838,6 +847,21 @@ fn menus() -> Vec<Menu> {
             disabled: false,
         },
     ]
+}
+
+/// The name the game made up for a player without an account, once it has run.
+fn offline_name() -> Option<String> {
+    player_name(&std::fs::read_to_string(backend::game_home().join("horizon-player.txt")).ok()?)
+}
+
+/// The name in `horizon-player.txt`: the game writes `name:Player12345` (horizon-client's
+/// offline_name.rs).
+fn player_name(text: &str) -> Option<String> {
+    text.lines()
+        .find_map(|line| line.trim().strip_prefix("name:"))
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned)
 }
 
 mod startup;

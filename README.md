@@ -10,9 +10,21 @@
   Play on existing worlds and servers.
 </p>
 
+<h2 align="center">Horizon: Offline Accounts</h2>
+
 <p align="center">
-  <a href="https://playhorizon.dev/download"><img src="docs/media/readme/download-button.png" alt="Download the Horizon launcher for Windows, macOS and Linux" width="400"></a><br>
-  <sub>You need your own copy of Minecraft: Java Edition. Download Horizon only from playhorizon.dev or this repository's <a href="https://github.com/horizon-rust/horizon/releases">Releases</a>. Other sources are not Horizon. See <a href="docs/security.md#official-download-sources">official download sources</a>.</sub>
+  This repository is a standalone fork of Horizon with <b>offline accounts</b> built in.
+  Offline mode is on by default: singleplayer, LAN and offline-mode servers play with an offline
+  name and need no Microsoft sign-in. Add one in <b>Settings → Accounts</b> or with
+  <code>horizon-launcher account offline NAME</code>. Turn offline mode off in
+  <b>Settings → Accounts</b> (or <code>horizon-launcher settings offline-mode off</code>) to
+  restore Horizon's owner gate. Minecraft files still come from your own install; downloading
+  them from Mojang needs an account that owns Minecraft: Java Edition.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Bhuvanesh225/horizon/releases"><img src="docs/media/readme/download-button.png" alt="Download the Horizon: Offline Accounts launcher" width="400"></a><br>
+  <sub>You need your own copy of Minecraft: Java Edition. Download this repository's launcher only from <a href="https://github.com/Bhuvanesh225/horizon/releases">Releases</a>. Upstream Horizon lives at <a href="https://github.com/horizon-rust/horizon">horizon-rust/horizon</a> and <a href="https://playhorizon.dev">playhorizon.dev</a>.</sub>
 </p>
 
 <p align="center">
@@ -57,7 +69,7 @@
 
 <h2 align="center">What you need</h2>
 
-- **Your own copy of Minecraft: Java Edition.** Horizon ships no Minecraft files. It builds them from the game you bought, so install version 26.4.1 and start it once.
+- **Your own copy of Minecraft: Java Edition.** Horizon ships no Minecraft files. It builds them from the game you bought, so install version 26.4.1 and start it once. With offline mode on, an existing install is all an offline account needs; signing in is only needed to download from Mojang or join online-mode servers.
 - **Windows, macOS or Linux:** Windows on x64 or ARM64, macOS 12 or later, Linux on x86-64.
 
 <h2 align="center">Made by the Horizon Team</h2>

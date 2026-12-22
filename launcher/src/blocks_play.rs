@@ -125,7 +125,9 @@ impl Launcher {
         let steps = self.preparing.then(|| self.steps(&version, left));
 
         // Not prepared: an owner can have Horizon download Minecraft from Mojang; without an
-        // owner there is nothing to play, so signing in comes first.
+        // owner, offline mode prepares from the player's own install (or signs in to download).
+        let offline_mode =
+            self.settings.offline_mode() && !horizon_launcher::developer_offline::selected();
         let first = (!prepared && !self.preparing)
             .then_some(self.owner)
             .flatten();
@@ -139,6 +141,10 @@ impl Launcher {
             ),
             Some(true) => trf(
                 "Not prepared. Horizon can download Minecraft {version} from Mojang for your account, or use your own install.",
+                &[("version", &version)],
+            ),
+            Some(false) if offline_mode => trf(
+                "Not prepared. Prepare Minecraft {version} from your own install, or sign in with an account that owns it to download it from Mojang.",
                 &[("version", &version)],
             ),
             Some(false) => trf(
@@ -165,19 +171,40 @@ impl Launcher {
                 cx.notify();
             }));
         }
+        // Downloading from Mojang still needs an account that owns the game: ask a signed-out
+        // offline player to sign in first instead of starting a download that would be refused.
+        let signed_in = self.owner == Some(true);
+        let download = button(
+            "prepare-download",
+            "Download and prepare",
+            Kind::Secondary,
+            &t,
+        )
+        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            if signed_in {
+                this.prepare(backend::MinecraftFrom::Mojang);
+            } else {
+                this.sign_in_to_play();
+            }
+            cx.notify();
+        }));
+        let download = if self.preparing {
+            disabled(download)
+        } else {
+            download
+        };
+        let install_button = button("prepare-install", "From my install", Kind::Secondary, &t)
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.prepare(backend::MinecraftFrom::Install);
+                cx.notify();
+            }));
+        let install_button = if self.preparing {
+            disabled(install_button)
+        } else {
+            install_button
+        };
         let prepare = match first {
-            Some(true) if no_install => div().child(
-                button(
-                    "prepare-download",
-                    "Download and prepare",
-                    Kind::Secondary,
-                    &t,
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.prepare(backend::MinecraftFrom::Mojang);
-                    cx.notify();
-                })),
-            ),
+            Some(true) if no_install => div().child(download),
             Some(true) => div()
                 .flex()
                 .gap(px(8.))
@@ -189,18 +216,12 @@ impl Launcher {
                         }),
                     ),
                 )
-                .child(
-                    button(
-                        "prepare-download",
-                        "Download and prepare",
-                        Kind::Secondary,
-                        &t,
-                    )
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.prepare(backend::MinecraftFrom::Mojang);
-                        cx.notify();
-                    })),
-                ),
+                .child(download),
+            Some(false) if offline_mode => div()
+                .flex()
+                .gap(px(8.))
+                .child(install_button)
+                .child(download),
             Some(false) => div().child(microsoft::sign_in_button("prepare-sign-in", &t).on_click(
                 cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.sign_in_to_play();
@@ -215,6 +236,8 @@ impl Launcher {
                 div()
                     .child(if owner {
                         tr("None needed: Horizon downloads Minecraft from Mojang for your account.")
+                    } else if offline_mode {
+                        tr("Not found. Choose the folder where your launcher keeps Minecraft, or sign in to download it.")
                     } else {
                         tr("Not found. Choose the folder where your launcher keeps Minecraft.")
                     })
@@ -279,7 +302,7 @@ impl Launcher {
         // account that owns the game (Play needs one), or offline. The glass look's top bar has
         // Sign in with Microsoft and says Offline itself.
         if !t.glass {
-            if self.owner == Some(false) {
+            if self.owner == Some(false) && !offline_mode {
                 rows = rows.child(index_row(
                     5,
                     tr("Microsoft account"),
@@ -298,13 +321,19 @@ impl Launcher {
                     ),
                     &t,
                 ));
-            } else if self.accounts.selected().is_none() && account::client_id().is_some() {
+            } else if self.accounts.selected().is_none()
+                && (account::client_id().is_some() || !self.accounts.offline.is_empty())
+            {
                 rows = rows.child(index_row(
                     5,
                     tr("Playing offline"),
                     Some(
                         div()
-                            .child(tr("Online servers need a Microsoft account."))
+                            .child(tr(if offline_mode {
+                                "Offline names play singleplayer, LAN and offline-mode servers. Online servers need a Microsoft account."
+                            } else {
+                                "Online servers need a Microsoft account."
+                            }))
                             .into_any_element(),
                     ),
                     Some(

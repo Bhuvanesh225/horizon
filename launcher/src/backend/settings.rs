@@ -58,6 +58,11 @@ impl WhilePlaying {
     }
 }
 
+/// Settings `offline_mode` is on by default: only `false` reaches the file.
+fn offline_mode_is_on(value: &Option<bool>) -> bool {
+    (*value).unwrap_or(true)
+}
+
 #[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Settings {
     /// Compatibility selection for older launchers and for channels' fallback rules.
@@ -200,6 +205,18 @@ pub struct Settings {
     /// move even when the system asks for less.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reduce_motion: Option<bool>,
+    /// Offline mode: play singleplayer, LAN and offline-mode servers without a Microsoft account
+    /// that owns the game, in the window, the command line and the MCP server
+    /// (`account::Accounts::play_as_with`, `account::launch_for_game`). Never a download: Mojang's
+    /// game files still need an owning account (`backend::download_for_owner`). On by default
+    /// (unset means on), and absent from the file while on; `"offline_mode": false` restores the
+    /// owner gate. The old `dev_offline` key is read as the same answer.
+    #[serde(
+        default,
+        alias = "dev_offline",
+        skip_serializing_if = "offline_mode_is_on"
+    )]
+    pub offline_mode: Option<bool>,
 }
 
 /// Writes `bytes` to `path`, owner-only on Unix (`0600`): `settings.json` can hold a proxy's
@@ -587,6 +604,8 @@ impl Settings {
             drop_bad::<Option<bool>>(fields, "performance");
             drop_bad::<Option<String>>(fields, "background");
             drop_bad::<Option<bool>>(fields, "mods_auto_update");
+            drop_bad::<Option<bool>>(fields, "offline_mode");
+            drop_bad::<Option<bool>>(fields, "dev_offline");
             drop_bad::<Option<u64>>(fields, "native_mods_allowed_at");
             // A malformed migration flag counts as migrated: dropping it would re-run the
             // migration and grant consent to enabled mods the player never approved.
@@ -638,6 +657,11 @@ impl Settings {
     /// Whether new Horizon versions are installed automatically.
     pub fn auto_install(&self) -> bool {
         self.install_new_versions.unwrap_or(true)
+    }
+    /// Whether offline mode is on: offline names play singleplayer, LAN and offline-mode servers
+    /// without a Microsoft account that owns the game. Unset means on.
+    pub fn offline_mode(&self) -> bool {
+        self.offline_mode.unwrap_or(true)
     }
     /// Whether old versions are deleted after an install.
     pub fn auto_prune(&self) -> bool {
@@ -709,6 +733,34 @@ mod tests {
             native_mod_consents,
             ..Settings::default()
         }
+    }
+
+    #[test]
+    fn offline_mode_is_on_unless_turned_off() {
+        // No settings file, an empty one, and one from before this setting: all play offline.
+        assert!(Settings::parse("").offline_mode());
+        assert!(Settings::parse("{}").offline_mode());
+        assert!(Settings::parse(r#"{"selected": "v2026.10.13"}"#).offline_mode());
+        assert!(!Settings::parse(r#"{"offline_mode": false}"#).offline_mode());
+        assert!(Settings::parse(r#"{"offline_mode": true}"#).offline_mode());
+        // A mistyped value drops alone, keeping the default (on).
+        assert!(Settings::parse(r#"{"offline_mode": "no"}"#).offline_mode());
+        // The old `dev_offline` key keeps its answer.
+        assert!(Settings::parse(r#"{"dev_offline": true}"#).offline_mode());
+        assert!(!Settings::parse(r#"{"dev_offline": false}"#).offline_mode());
+        // On is left out of the file; off is written, so the choice survives a round trip.
+        let on = Settings {
+            offline_mode: Some(true),
+            ..Settings::default()
+        };
+        assert!(!serde_json::to_string(&on).unwrap().contains("offline_mode"));
+        let off = Settings {
+            offline_mode: Some(false),
+            ..Settings::default()
+        };
+        let text = serde_json::to_string(&off).unwrap();
+        assert!(text.contains(r#""offline_mode":false"#), "{text}");
+        assert!(!Settings::parse(&text).offline_mode());
     }
 
     /// One mistyped field loses only itself: the rest of the settings (and the good

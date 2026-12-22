@@ -1,0 +1,42 @@
+name: offline accounts checks
+
+# Quick checks for the launcher changes this repository adds on top of upstream: the library
+# and binary compile, unit tests pass and the offline account CLI/MCP tests pass.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, offline-accounts]
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/offline-accounts-checks.yml'
+  pull_request:
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/offline-accounts-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+          shared-key: offline-accounts-checks-windows
+      - name: Check launcher (all targets)
+        working-directory: launcher
+        run: cargo check --locked --all-targets
+      - name: Launcher unit tests
+        working-directory: launcher
+        run: cargo test --locked --lib
+      - name: Launcher CLI and command reference tests
+        working-directory: launcher
+        run: cargo test --locked --bin horizon-launcher
+      - name: Offline accounts and owner gate tests
+        working-directory: launcher
+        run: cargo test --locked --test owner_gate

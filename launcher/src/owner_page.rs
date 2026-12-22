@@ -6,9 +6,11 @@ use super::*;
 
 impl Launcher {
     /// Whether the screen covers the window: no owner, and either Play was refused or the player
-    /// hasn't read it yet. The data question comes first.
+    /// hasn't read it yet. Offline mode hides the gate entirely (except the screenshot preview).
+    /// The data question comes first.
     pub(crate) fn asking_owner(&self) -> bool {
-        (!horizon_launcher::developer_offline::selected() || sign_in_preview())
+        !self.settings.offline_mode()
+            && (!horizon_launcher::developer_offline::selected() || sign_in_preview())
             && (self.owner == Some(false) || sign_in_preview())
             && (self.owner_screen_open || !self.settings.owner_notice_seen || sign_in_preview())
             && !self.asking_consent()
