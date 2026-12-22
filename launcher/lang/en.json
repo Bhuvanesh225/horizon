@@ -2040,5 +2040,17 @@
   "Hide compiler output": "Hide compiler output",
   "Refused to read build log through a link.": "Refused to read build log through a link.",
   "Show compiler output": "Show compiler output",
-  "Waiting for compiler output…": "Waiting for compiler output…"
+  "Waiting for compiler output…": "Waiting for compiler output…",
+  "3 to 16 letters, numbers or underscores. Switch names from the top bar too. Online servers don't take offline names.": "3 to 16 letters, numbers or underscores. Switch names from the top bar too. Online servers don't take offline names.",
+  "Horizon with offline accounts: singleplayer, LAN and offline-mode servers play with an offline name and need no Microsoft sign-in.": "Horizon with offline accounts: singleplayer, LAN and offline-mode servers play with an offline name and need no Microsoft sign-in.",
+  "Horizon: Offline Accounts": "Horizon: Offline Accounts",
+  "Not found. Choose the folder where your launcher keeps Minecraft, or sign in to download it.": "Not found. Choose the folder where your launcher keeps Minecraft, or sign in to download it.",
+  "Not prepared. Prepare Minecraft {version} from your own install, or sign in with an account that owns it to download it from Mojang.": "Not prepared. Prepare Minecraft {version} from your own install, or sign in with an account that owns it to download it from Mojang.",
+  "Offline mode": "Offline mode",
+  "Offline name": "Offline name",
+  "Offline names": "Offline names",
+  "Offline · singleplayer, LAN and offline-mode servers": "Offline · singleplayer, LAN and offline-mode servers",
+  "Offline, the game's name": "Offline, the game's name",
+  "Play offline under another name, and switch from the top bar. Online servers don't take offline names.": "Play offline under another name, and switch from the top bar. Online servers don't take offline names.",
+  "Play singleplayer, LAN and offline-mode servers without a Microsoft account that owns the game. On by default; offline names play under the name you pick. Downloading Minecraft from Mojang still needs an account that owns it.": "Play singleplayer, LAN and offline-mode servers without a Microsoft account that owns the game. On by default; offline names play under the name you pick. Downloading Minecraft from Mojang still needs an account that owns it."
 }

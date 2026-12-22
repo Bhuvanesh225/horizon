@@ -928,9 +928,9 @@ fn offline_mode_plays_offline_names_without_an_owner() {
     assert!(pass.session.is_none() && pass.owner.is_none() && pass.offline.is_none());
     assert!(pass.offline_without_owner);
     assert!(m.lock().unwrap().log.is_empty());
-    // Beside an account the services say doesn't own the game: the same, still no owner.
+    // Beside an account whose last answer says it doesn't own the game: the same, still no owner.
     let (_, ep) = mock(|m| m.owns_game = false);
-    let mut accounts = signed_in(&store, &secrets("mc-token", true));
+    let mut accounts = signed_in(&store, &secrets("mc-token", false));
     accounts
         .play_as_with(&store, Player::Offline("Builder_1".into()), true)
         .unwrap();

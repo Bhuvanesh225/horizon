@@ -2153,5 +2153,17 @@
   "Hide compiler output": "隐藏编译器输出",
   "Refused to read build log through a link.": "已拒绝通过链接读取构建日志。",
   "Show compiler output": "显示编译器输出",
-  "Waiting for compiler output…": "正在等待编译器输出…"
+  "Waiting for compiler output…": "正在等待编译器输出…",
+  "3 to 16 letters, numbers or underscores. Switch names from the top bar too. Online servers don't take offline names.": "3 到 16 个字母、数字或下划线。也可以在顶栏切换名称。在线服务器不接受离线名称。",
+  "Horizon with offline accounts: singleplayer, LAN and offline-mode servers play with an offline name and need no Microsoft sign-in.": "支持离线账户的 Horizon：单人游戏、局域网和离线模式服务器可使用离线名称游玩，无需 Microsoft 登录。",
+  "Horizon: Offline Accounts": "Horizon：离线账户",
+  "Not found. Choose the folder where your launcher keeps Minecraft, or sign in to download it.": "未找到。请选择启动器存放 Minecraft 的文件夹，或登录后下载。",
+  "Not prepared. Prepare Minecraft {version} from your own install, or sign in with an account that owns it to download it from Mojang.": "尚未准备。请从你自己的安装准备 Minecraft {version}，或使用拥有它的账户登录以从 Mojang 下载。",
+  "Offline mode": "离线模式",
+  "Offline name": "离线名称",
+  "Offline names": "离线名称",
+  "Offline · singleplayer, LAN and offline-mode servers": "离线 · 单人游戏、局域网和离线模式服务器",
+  "Offline, the game's name": "离线，游戏生成的名称",
+  "Play offline under another name, and switch from the top bar. Online servers don't take offline names.": "使用其他名称离线游玩，并可在顶栏切换。在线服务器不接受离线名称。",
+  "Play singleplayer, LAN and offline-mode servers without a Microsoft account that owns the game. On by default; offline names play under the name you pick. Downloading Minecraft from Mojang still needs an account that owns it.": "无需拥有游戏的 Microsoft 账户即可游玩单人游戏、局域网和离线模式服务器。默认开启；离线名称会以你选择的名称游玩。从 Mojang 下载 Minecraft 仍需要拥有它的账户。"
 }

@@ -205,6 +205,12 @@ mod tests {
             ("developer-local", Some("true")),
         ] {
             let root = tempfile::tempdir().unwrap();
+            // Offline mode is on by default in this repository; turn it off to check the gate.
+            std::fs::write(
+                root.path().join("settings.json"),
+                r#"{"offline_mode": false}"#,
+            )
+            .unwrap();
             let version = root.path().join("versions").join(tag);
             std::fs::create_dir_all(&version).unwrap();
             std::fs::write(version.join(".installed"), "").unwrap();
